@@ -999,6 +999,38 @@ table.cmp td.neg {
   border-color: var(--acc);
 }
 
+/* ---------- Diagnose ---------- */
+.dbgrow {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--gap-3);
+  padding: var(--gap-3) 0;
+  border-top: 1px solid var(--line);
+  font-size: 12.5px;
+  cursor: pointer;
+}
+.dbgrow:first-of-type {
+  border-top: none;
+}
+.dbgrow input {
+  margin-top: 2px;
+  accent-color: var(--acc);
+}
+.dbgbody {
+  flex: 1;
+  min-width: 0;
+}
+.dbgname {
+  font-weight: 600;
+  color: var(--ink);
+}
+.dbgnote {
+  display: block;
+  color: var(--ink3);
+  font-size: 11.5px;
+  margin-top: 1px;
+}
+
 /* ---------- Zeitleiste ---------- */
 .tl-wrap {
   background: var(--card);

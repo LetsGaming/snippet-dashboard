@@ -22,6 +22,7 @@ import { simulate } from "./simulate.js";
 import { prov } from "./state.js";
 import { BAND_WEIGHT, SIM_HORIZON_MONTHS, isSolid } from "./config.js";
 import { idxFromYm, ymOf } from "./calendar.js";
+import { log } from "./debug.js";
 
 /* Was gemeinsam schwankt, wird gemeinsam gezogen. Die Gruppe trägt `RHO` des
    Ausschlags, der Rest ist feldeigen. Ohne das wäre der Korridor zu schmal. */
@@ -255,7 +256,7 @@ function forecast(base, { draws = 400, seed = 20260728, bandMonths = 0 } = {}) {
         .filter(Boolean)
     : null;
 
-  return {
+  const result = {
     draws,
     n,
     band,
@@ -280,6 +281,12 @@ function forecast(base, { draws = 400, seed = 20260728, bandMonths = 0 } = {}) {
         }
       : null,
   };
+  // Zusammenfassung, nicht die 400 Einzelläufe — die stehen einzeln unter der
+  // "simulate"-Kategorie, falls die eingeschaltet ist.
+  log("forecast", "forecast", { draws, bandMonths }, {
+    n: result.n, neverShare: result.neverShare, months: result.months,
+  });
+  return result;
 }
 
 /**
@@ -310,13 +317,15 @@ function narrowingBy(base, keys, { draws = 90, seed = 7331 } = {}) {
   /* Zwei Zahlen, weil nicht jede Zahl auf den Termin wirkt: Versicherung und Wartung
      des R34 fallen erst nach dem Kauf an und verengen nur den Spielraum danach. Wer
      dort „0 Monate" liest, hält die Aufgabe für sinnlos. */
-  return {
+  const result = {
     months: Math.max(0, Math.round(w(before) - w(after))),
     spare:
       sp(before) != null && sp(after) != null
         ? Math.max(0, Math.round(sp(before) - sp(after)))
         : null,
   };
+  log("forecast", "narrowingBy", { keys }, result);
+  return result;
 }
 
 export { forecast, narrowingBy, drawState, EVENTS, RISK_GROUP, SKEWED, RHO };

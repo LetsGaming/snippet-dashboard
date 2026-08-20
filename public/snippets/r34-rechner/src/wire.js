@@ -12,6 +12,7 @@ import { wireBackup } from "./wire/backup.js";
 import { wireStatement } from "./wire/statement.js";
 import { wireHelp } from "./wire/help.js";
 import { wireReset } from "./wire/reset.js";
+import { wireDebug } from "./wire/debug.js";
 
 /** Alles einmal verdrahten. Ein Aufruf, damit kein Aufrufer eine Zeile vergisst. */
 function wireAll() {
@@ -22,6 +23,7 @@ function wireAll() {
   wireStatement();
   wireHelp();
   wireReset();
+  wireDebug();
 }
 
 export { wireAll };

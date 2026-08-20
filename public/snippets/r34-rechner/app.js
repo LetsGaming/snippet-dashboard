@@ -18,10 +18,17 @@ import { wireAll } from "./src/wire.js";
 import { watchHero } from "./src/view/hero.js";
 import { syncTopControls } from "./src/topcontrols.js";
 import { auditLayout } from "./src/selfcheck.js";
+import { loadDebugPrefs, installConsoleHook } from "./src/debug.js";
+import { renderDebugPanel } from "./src/view/debug.js";
 
 async function boot() {
   buildFields();
   await restore();
+  // Vor wireAll(): die Kästchen im neuen Diagnose-Panel sollen den
+  // gespeicherten Stand zeigen, bevor überhaupt etwas geloggt werden könnte.
+  await loadDebugPrefs();
+  installConsoleHook();
+  renderDebugPanel();
 
   ALLFIELDS.forEach((f) => {
     if (state[f.key] == null) return;

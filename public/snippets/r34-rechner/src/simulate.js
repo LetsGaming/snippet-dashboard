@@ -16,6 +16,7 @@ import {
   firstRaise,
 } from "./state.js";
 import { hPlateAt, r34RunAt, dailyRunAt } from "./pricing.js";
+import { log } from "./debug.js";
 
 /* ============================================================
    7 — Simulation
@@ -341,7 +342,7 @@ function simulate(s, ov = {}) {
       r34RunAt(s, mLong, 99);
   }
 
-  return {
+  const result = {
     r34Month,
     dailyMonth,
     bothMonth:
@@ -404,6 +405,13 @@ function simulate(s, ov = {}) {
     overdrawn: brokeOff || overdraftPeak < -limit,
     path,
   };
+  // Eine Zeile je Aufruf, nicht je Monat — bis zu ~400 Aufrufe bei einer
+  // Vorschau, deshalb eigens als "viele Zeilen" markiert (siehe debug.js).
+  log("simulate", "simulate", { basePrice, appr, method: s.method, ov }, {
+    r34Month: result.r34Month, dailyMonth: result.dailyMonth,
+    financed: result.financed, leftover: result.leftover, overdrawn: result.overdrawn,
+  });
+  return result;
 }
 
 const statusOf = (v) =>

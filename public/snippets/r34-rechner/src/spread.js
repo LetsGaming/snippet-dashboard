@@ -3,6 +3,7 @@ import { BAND_WEIGHT } from "./config.js";
 import { ALLFIELDS } from "./catalog.js";
 import { state, prov, licenceMonth } from "./state.js";
 import { simulate } from "./simulate.js";
+import { log } from "./debug.js";
 
 /* ============================================================
    8 — Korridor
@@ -105,7 +106,7 @@ function sensitivity(base) {
       down = Math.min(0, ...deltas) * weight;
       up = Math.max(0, ...deltas) * weight;
     }
-    return {
+    const row = {
       ...l,
       weight,
       prov: prov[l.key] ?? "guess",
@@ -114,6 +115,8 @@ function sensitivity(base) {
       up,
       spare: Math.abs((hi.leftover ?? 0) - (lo.leftover ?? 0)),
     };
+    log("spread", `sensitivity:${l.key}`, { old, weight }, { move, down, up });
+    return row;
   });
 
   rows.sort((a, b) => (b.move ?? 1e12) - (a.move ?? 1e12) || b.spare - a.spare);
@@ -124,7 +127,7 @@ function sensitivity(base) {
     Math.sqrt(rows.reduce((sum, r) => sum + Math.pow(get(r), 2), 0));
   const sum = (get) => rows.reduce((acc, r) => acc + get(r), 0);
 
-  return {
+  const result = {
     rows,
     byCredit,
     floor: byCredit ? 50 : 1,
@@ -135,6 +138,8 @@ function sensitivity(base) {
     extremeDown: Math.round(sum((r) => r.down)),
     extremeUp: Math.round(sum((r) => r.up)),
   };
+  log("spread", "sensitivity", { anchor, byCredit }, { down: result.down, up: result.up, n: rows.length });
+  return result;
 }
 
 /** Aus der Streuung ein anzeigbares Fenster machen. */

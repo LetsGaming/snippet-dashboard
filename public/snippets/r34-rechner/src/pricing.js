@@ -3,6 +3,7 @@ import { kfzTaxYear } from "./tax.js";
 import { BODIES, LIEBHABER_Y, LIEBHABER_FALLBACK_Y, sfAt } from "./config.js";
 import { clamp, median, growth, fuelMonth } from "./format.js";
 import { toEur, setManualJpy, jpyPerEur, JPY_MIN } from "./currency.js";
+import { log } from "./debug.js";
 import {
   state,
   prov,
@@ -25,10 +26,12 @@ import {
 /** Alle Inserate einer Karosserie, umgerechnet in Euro, mit Monat des Inserats. */
 function ledgerPoints(body) {
   const want = body ?? state.r34Body;
-  return ledgers.price
+  const points = ledgers.price
     .filter((r) => want === BODIES.both || !r.body || r.body === want)
     .map((r) => ({ m: idxFromYm(r.date) ?? 0, v: toEur(r.amt, r.cur) }))
     .filter((p) => isFinite(p.v) && p.v > 0);
+  log("pricing", "ledgerPoints", { body: want, rows: ledgers.price.length }, points);
+  return points;
 }
 
 /** Belegter Kaufpreis. Ältere Inserate werden mit der angesetzten Rate auf heute
@@ -36,11 +39,14 @@ function ledgerPoints(body) {
 
 function priceFromLedger(body) {
   const points = ledgerPoints(body);
-  if (!points.length) return null;
+  if (!points.length) {
+    log("pricing", "priceFromLedger", { body }, null);
+    return null;
+  }
   const rate = (state.appr || 0) / 100;
   const values = points.map((p) => p.v * Math.pow(1 + rate, -p.m / 12));
   const months = points.map((p) => p.m);
-  return {
+  const result = {
     value: median(values),
     n: values.length,
     min: Math.min(...values),
@@ -49,6 +55,8 @@ function priceFromLedger(body) {
     to: Math.max(...months),
     adjusted: Math.max(...months) > Math.min(...months),
   };
+  log("pricing", "priceFromLedger", { body, rate }, result);
+  return result;
 }
 
 const APPR_MIN_ROWS = 4;
@@ -60,8 +68,11 @@ function apprFromLedger(body) {
   const points = ledgerPoints(body);
   const months = points.map((p) => p.m);
   const span = points.length ? Math.max(...months) - Math.min(...months) : 0;
-  if (points.length < APPR_MIN_ROWS || span < APPR_MIN_SPAN)
-    return { ok: false, n: points.length, span };
+  if (points.length < APPR_MIN_ROWS || span < APPR_MIN_SPAN) {
+    const result = { ok: false, n: points.length, span };
+    log("pricing", "apprFromLedger", { body, need: { rows: APPR_MIN_ROWS, span: APPR_MIN_SPAN } }, result);
+    return result;
+  }
 
   const n = points.length;
   const mx = months.reduce((a, m) => a + m, 0) / n;
@@ -72,8 +83,12 @@ function apprFromLedger(body) {
     cov += (p.m - mx) * (Math.log(p.v) - my);
     varX += (p.m - mx) * (p.m - mx);
   });
-  if (varX === 0) return { ok: false, n, span };
-  return {
+  if (varX === 0) {
+    const result = { ok: false, n, span };
+    log("pricing", "apprFromLedger", { body }, result);
+    return result;
+  }
+  const result = {
     ok: true,
     value: clamp((Math.exp((cov / varX) * 12) - 1) * 100, -50, 100),
     n,
@@ -81,20 +96,31 @@ function apprFromLedger(body) {
     from: Math.min(...months),
     to: Math.max(...months),
   };
+  log("pricing", "apprFromLedger", { body }, result);
+  return result;
 }
 
 function bodyPrice(body) {
   const pl = priceFromLedger(body);
-  if (pl) return { value: pl.value, n: pl.n, src: "proof" };
+  if (pl) {
+    const result = { value: pl.value, n: pl.n, src: "proof" };
+    log("pricing", "bodyPrice", { body, via: "ledger" }, result);
+    return result;
+  }
   const cur = state.r34Body;
-  if (cur === body || cur === BODIES.both)
-    return { value: state.car, n: 0, src: prov.car || "guess" };
+  if (cur === body || cur === BODIES.both) {
+    const result = { value: state.car, n: 0, src: prov.car || "guess" };
+    log("pricing", "bodyPrice", { body, via: "state.car" }, result);
+    return result;
+  }
   const factor = clamp(1 + (state.coupeAdd || 0) / 100, 1, 4);
-  return {
+  const result = {
     value: body === BODIES.coupe ? state.car * factor : state.car / factor,
     n: 0,
     src: "calc",
   };
+  log("pricing", "bodyPrice", { body, via: "coupeAdd", factor }, result);
+  return result;
 }
 
 /** Der Beitrag aus erfassten Angeboten.
@@ -108,11 +134,16 @@ function bodyPrice(body) {
  *  Anfängerzuschlag zweimal in der Rechnung. */
 function premiumFromLedger(which, level) {
   const rows = ledgers[which].filter((r) => isFinite(r.amt) && r.amt > 0);
-  if (!rows.length) return null;
+  if (!rows.length) {
+    log("costs", "premiumFromLedger", { which, level }, null);
+    return null;
+  }
   const normed = rows.map((r) =>
     r.basis === "meine SF" ? r.amt / sfAt(level, 0) : r.amt,
   );
-  return { value: Math.min(...normed), n: rows.length };
+  const result = { value: Math.min(...normed), n: rows.length };
+  log("costs", "premiumFromLedger", { which, level }, result);
+  return result;
 }
 
 function importCost(s = state) {
@@ -128,7 +159,7 @@ function importCost(s = state) {
   const duty = (cif * dutyPct) / 100;
   const vatPct = s.impCollector ? 7 : 19;
   const vat = ((cif + duty) * vatPct) / 100;
-  return {
+  const result = {
     carEur,
     cif,
     duty,
@@ -141,6 +172,8 @@ function importCost(s = state) {
     rateFromField: Number(s.jpyRate) >= JPY_MIN,
     total: cif + duty + vat + (s.impReg || 0),
   };
+  log("pricing", "importCost", { impJpy: s.impJpy, impFreight: s.impFreight, impCollector: s.impCollector }, result);
+  return result;
 }
 
 /* ---- laufende Kosten je Monat ---- */
@@ -148,20 +181,22 @@ function r34PremiumBase(s) {
   const level = resolveSf(s, "r34");
   const fromLedger =
     prov.r34InsY === "manual" ? null : premiumFromLedger("insR34", level);
-  if (fromLedger) return { y: fromLedger.value, src: "proof" };
-  if (s.r34Ins === "Liebhaber")
-    return { y: LIEBHABER_FALLBACK_Y, src: "guess" };
-  return { y: s.r34InsY, src: prov.r34InsY === "manual" ? "manual" : "guess" };
+  let result;
+  if (fromLedger) result = { y: fromLedger.value, src: "proof" };
+  else if (s.r34Ins === "Liebhaber") result = { y: LIEBHABER_FALLBACK_Y, src: "guess" };
+  else result = { y: s.r34InsY, src: prov.r34InsY === "manual" ? "manual" : "guess" };
+  log("costs", "r34PremiumBase", { level, r34Ins: s.r34Ins }, result);
+  return result;
 }
 function dailyPremiumBase(s) {
   const level = resolveSf(s, "daily");
   const fromLedger =
     prov.dailyInsY === "manual" ? null : premiumFromLedger("insDaily", level);
-  if (fromLedger) return { y: fromLedger.value, src: "proof" };
-  return {
-    y: s.dailyInsY,
-    src: prov.dailyInsY === "manual" ? "manual" : "guess",
-  };
+  const result = fromLedger
+    ? { y: fromLedger.value, src: "proof" }
+    : { y: s.dailyInsY, src: prov.dailyInsY === "manual" ? "manual" : "guess" };
+  log("costs", "dailyPremiumBase", { level }, result);
+  return result;
 }
 
 /** Das H-Kennzeichen kommt nicht von allein: es muss beantragt werden, setzt ein
@@ -174,39 +209,49 @@ const liebhaberActive = (s, m) =>
 function r34InsAt(s, m, years) {
   const infl = growth(s.inflCost, Math.max(0, m));
   // Liebhabertarife sind bereits saisonal und km-begrenzt kalkuliert — kein zweiter Abschlag.
-  if (liebhaberActive(s, m)) return (LIEBHABER_Y * infl) / 12;
-  return (
+  if (liebhaberActive(s, m)) {
+    const result = (LIEBHABER_Y * infl) / 12;
+    log("costs", "r34InsAt", { m, years, liebhaber: true }, result);
+    return result;
+  }
+  const result =
     (r34PremiumBase(s).y *
       seasonInsFactor(s) *
       sfAt(resolveSf(s, "r34"), years) *
       infl) /
-    12
-  );
+    12;
+  log("costs", "r34InsAt", { m, years }, result);
+  return result;
 }
-const r34TaxAt = (s, m) =>
-  (kfzTaxYear({
-    ez: s.r34Ez,
-    ccm: s.r34Ccm,
-    co2: s.r34Co2,
-    norm: s.r34Norm,
-    fuel: "otto",
-    hPlate: hPlateAt(s, m),
-  }) *
-    seasonTaxFactor(s)) /
-  12;
+const r34TaxAt = (s, m) => {
+  const result =
+    (kfzTaxYear({
+      ez: s.r34Ez,
+      ccm: s.r34Ccm,
+      co2: s.r34Co2,
+      norm: s.r34Norm,
+      fuel: "otto",
+      hPlate: hPlateAt(s, m),
+    }) *
+      seasonTaxFactor(s)) /
+    12;
+  log("costs", "r34TaxAt", { m }, result);
+  return result;
+};
 
 function r34RunAt(s, m, years) {
   const infl = growth(s.inflCost, Math.max(0, m));
-  return (
+  const result =
     r34InsAt(s, m, years) +
     r34TaxAt(s, m) +
     (s.r34Maint / 12 + (s.r34Garage || 0)) * infl +
-    fuelMonth(s.r34Km, s.r34Cons, gradePrice(s.r34Grade, s)) * infl
-  );
+    fuelMonth(s.r34Km, s.r34Cons, gradePrice(s.r34Grade, s)) * infl;
+  log("costs", "r34RunAt", { m, years }, result);
+  return result;
 }
 
-const dailyTaxYear = (s) =>
-  kfzTaxYear({
+const dailyTaxYear = (s) => {
+  const result = kfzTaxYear({
     ez: s.dailyEz,
     ccm: s.dailyCcm,
     co2: s.dailyCo2,
@@ -214,15 +259,19 @@ const dailyTaxYear = (s) =>
     fuel: "otto",
     hPlate: false,
   });
+  log("costs", "dailyTaxYear", {}, result);
+  return result;
+};
 
 function dailyRunAt(s, m, years) {
   const infl = growth(s.inflCost, Math.max(0, m));
-  return (
+  const result =
     (dailyPremiumBase(s).y * sfAt(resolveSf(s, "daily"), years) * infl) / 12 +
     dailyTaxYear(s) / 12 +
     (s.dailyMaint / 12 + (s.dailyGarage || 0)) * infl +
-    fuelMonth(s.dailyKm, s.dailyCons, gradePrice(s.dailyGrade, s)) * infl
-  );
+    fuelMonth(s.dailyKm, s.dailyCons, gradePrice(s.dailyGrade, s)) * infl;
+  log("costs", "dailyRunAt", { m, years }, result);
+  return result;
 }
 
 export {

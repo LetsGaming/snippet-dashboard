@@ -19,6 +19,8 @@ import {
   priceFromLedger,
   r34RunAt,
 } from "./pricing.js";
+import { carscopeMarketPrice } from "./sources.js";
+import { log } from "./debug.js";
 import { simulate } from "./simulate.js";
 import { sensitivity } from "./spread.js";
 import {
@@ -76,12 +78,23 @@ function syncDerivedFields() {
   }
 
   const fromLedger = derivable("car") ? priceFromLedger() : null;
+  // Nur gefragt, wenn keine eigene Erfassung greift: carscope liefert dieselbe
+  // Art Zahl (echte Angebote, aggregiert statt einzeln erfasst), aber wer
+  // konkrete Angebote einträgt, verfolgt damit bewusst etwas Bestimmtes und
+  // soll nicht stillschweigend vom Marktschnitt überschrieben werden.
+  const fromCarscope = !fromLedger && derivable("car") ? carscopeMarketPrice() : null;
   if (fromLedger) {
     state.car = Math.round(fromLedger.value);
     prov.car = "proof";
   } else if (state.importOn && derivable("car")) {
     state.car = Math.round(importCost(state).total);
     prov.car = "calc";
+  } else if (fromCarscope) {
+    // Dieselbe Herkunftsangabe wie eine erfasste Anzeige: carscope aggregiert
+    // echte Angebote, es fehlt nur die Aufschlüsselung nach Karosserieform.
+    state.car = Math.round(fromCarscope.value);
+    prov.car = "proof";
+    log("carscope", "übernommen in state.car", fromCarscope, { car: state.car });
   } else if (prov.car === "proof" || prov.car === "calc") {
     prov.car = "guess";
   }

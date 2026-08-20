@@ -1,5 +1,5 @@
 import { FETCH_TIMEOUT_MS } from "./config.js";
-import { num } from "./format.js";
+import { eur, num } from "./format.js";
 import { state, prov } from "./state.js";
 import { RATE_CACHE } from "./currency.js";
 
@@ -93,6 +93,51 @@ const ecbSource = (id, label, flow, key, docs, note) => ({
   fmt: (v) => num(v.value) + " %",
 });
 
+/* ---- carscope: eigene, selbst gehostete Marktpreis-Quelle ----
+   Kein fester Host wie bei den EZB-Reihen: jede carscope-Instanz läuft für
+   sich, also stehen Basis-URL und Such-ID beide im editierbaren Schlüssel,
+   getrennt durch "::" — dieselbe Ein-Feld-Persistenz wie bei jeder anderen
+   Quelle, nur mit zwei Werten statt einem darin. */
+const CARSCOPE_SEP = "::";
+
+function parseCarscopeKey(key) {
+  const [base, id] = String(key || "").split(CARSCOPE_SEP);
+  return {
+    base: (base || "").trim().replace(/\/$/, ""),
+    searchId: (id || "").trim(),
+  };
+}
+
+const carscopeSource = {
+  id: "carscope",
+  label: "R34-Marktpreis (carscope)",
+  note: 'Eigene carscope-Instanz. Basis-URL und Such-ID, getrennt durch „::". '
+      + "Ohne Such-ID bleibt diese Quelle aus.",
+  docs: null,
+  editable: true,
+  key: "", // z. B. "https://cars.example.com::3f9a1c2b-..."
+  urls(s) {
+    const { base, searchId } = parseCarscopeKey(s.key);
+    return base && searchId
+      ? [`${base}/api/public/v1/searches/${encodeURIComponent(searchId)}/market`]
+      : [];
+  },
+  parse(text) {
+    const j = JSON.parse(text);
+    const c = j && j.current;
+    if (!c || !isFinite(c.p50)) return null;
+    return {
+      value: c.p50,
+      p10: c.p10,
+      p90: c.p90,
+      n: j.activeCount,
+      confidence: j.confidence,
+    };
+  },
+  fmt: (v) =>
+    `${eur(v.value)} € · ${v.n} aktive Angebote · Vertrauen ${v.confidence}/5`,
+};
+
 const SOURCES = [
   {
     id: "fx",
@@ -138,7 +183,17 @@ const SOURCES = [
     "https://data.ecb.europa.eu/data/datasets/FM",
     "Ankerwert für Tagesgeld — gute Angebote liegen leicht darunter",
   ),
+  carscopeSource,
 ];
+
+/** Der übernommene carscope-Marktpreis, falls die Quelle konfiguriert und
+ *  erreichbar ist. `adoptLive()` passt hier nicht: das ist ein Blanket-
+ *  Overwrite-Schutz für einzelne state-Felder, carscope braucht dagegen eine
+ *  eigene Rangfolge gegenüber erfassten Angeboten — siehe render.js. */
+function carscopeMarketPrice() {
+  const c = live.carscope;
+  return c && c.state === "ok" ? c.data : null;
+}
 
 const live = {}; // id → { state:'load'|'ok'|'fail', data, error, at }
 
@@ -181,4 +236,5 @@ export {
   SOURCES,
   live,
   adoptLive,
+  carscopeMarketPrice,
 };

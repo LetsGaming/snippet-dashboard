@@ -8,6 +8,7 @@ import { esc } from "../format.js";
 import { SOURCES, adoptLive, firstUsable, live } from "../sources.js";
 import { state } from "../state.js";
 import { persist } from "../store.js";
+import { log } from "../debug.js";
 
 
 /* ---- Datenquellen ---- */
@@ -73,10 +74,12 @@ async function loadSources() {
   renderSources();
   await Promise.all(
     SOURCES.map(async (s) => {
-      const r = await firstUsable(s.urls(s), s.parse);
+      const urls = s.urls(s);
+      const r = await firstUsable(urls, s.parse);
       live[s.id] = r.ok
         ? { state: "ok", data: r.value, at: new Date() }
         : { state: "fail", error: r.error, at: new Date() };
+      log(s.id === "carscope" ? "carscope" : "sources", s.id, { urls }, live[s.id]);
       renderSources();
     }),
   );
