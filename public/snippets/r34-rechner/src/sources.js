@@ -195,6 +195,17 @@ function carscopeMarketPrice() {
   return c && c.state === "ok" ? c.data : null;
 }
 
+/** Link zur carscope-Weboberfläche für die konfigurierte Suche — zum
+ *  Nachschauen der einzelnen Angebote hinter dem Marktpreis. Hängt nur am
+ *  eingetragenen Schlüssel, nicht am Ladezustand: der Link soll auch
+ *  funktionieren, wenn der Marktpreis-Abruf gerade fehlschlägt. */
+function carscopeListingUrl() {
+  const { base, searchId } = parseCarscopeKey(carscopeSource.key);
+  return base && searchId
+    ? `${base}/searches/${encodeURIComponent(searchId)}`
+    : null;
+}
+
 const live = {}; // id → { state:'load'|'ok'|'fail', data, error, at }
 
 /** Live-Werte in den Zustand ziehen — aber nie über eine Handeingabe oder einen Beleg. */
@@ -237,4 +248,5 @@ export {
   live,
   adoptLive,
   carscopeMarketPrice,
+  carscopeListingUrl,
 };

@@ -18,6 +18,7 @@ import {
   r34PremiumBase,
   r34RunAt,
 } from "../pricing.js";
+import { carscopeListingUrl, carscopeMarketPrice } from "../sources.js";
 import { mittleresSparen, savingMarks } from "../simulate.js";
 import {
   age25Month,
@@ -128,6 +129,8 @@ function renderDerived(s, r) {
   const derBody = el("der_body");
   if (derBody) {
     const pl = priceFromLedger();
+    const cs = carscopeMarketPrice();
+    const csUrl = carscopeListingUrl();
     const measured = apprFromLedger();
     const trend = measured.ok
       ? `<span class="trend">Aus ${plural(measured.n, "Inserat", "Inseraten")} über ${plural(measured.span, "Monat", "Monate")}
@@ -147,12 +150,21 @@ function renderDerived(s, r) {
           : ` · inkl. H-Gutachten ${eur(s.hCert)} €`
         : " · ohne H-Kennzeichen") +
       `<span class="warn">${
-        pl
-          ? `Median aus ${plural(pl.n, "Angebot", "Angeboten")}, Spanne ${eur(pl.min)} – ${eur(pl.max)} €` +
-            (pl.adjusted
-              ? ` · Inserate von ${dat(pl.from)} bis ${dat(pl.to)}, auf heute hochgerechnet`
+        cs
+          ? `Marktschnitt aus ${plural(cs.n, "aktivem Angebot", "aktiven Angeboten")} (carscope), ` +
+            `Spanne ${eur(cs.p10)} – ${eur(cs.p90)} € · Vertrauen ${cs.confidence}/5` +
+            (csUrl
+              ? ` · <a href="${esc(csUrl)}" target="_blank" rel="noopener noreferrer">Angebote bei carscope ansehen ↗</a>`
+              : "") +
+            (pl
+              ? ` <span class="mute">(${plural(pl.n, "eigenes Angebot", "eigene Angebote")} hinterlegt, aktuell von carscope überschrieben)</span>`
               : "")
-          : "Noch kein Angebot für diese Variante erfasst — der Preis ist eine Schätzung."
+          : pl
+            ? `Median aus ${plural(pl.n, "Angebot", "Angeboten")}, Spanne ${eur(pl.min)} – ${eur(pl.max)} €` +
+              (pl.adjusted
+                ? ` · Inserate von ${dat(pl.from)} bis ${dat(pl.to)}, auf heute hochgerechnet`
+                : "")
+            : "Noch kein Angebot für diese Variante erfasst und carscope nicht erreichbar — der Preis ist eine Schätzung."
       }</span>` +
       trend;
   }

@@ -77,16 +77,15 @@ function syncDerivedFields() {
     setInput("f_restYm", state.restYm);
   }
 
-  const fromLedger = derivable("car") ? priceFromLedger() : null;
-  // Nur gefragt, wenn keine eigene Erfassung greift: carscope liefert dieselbe
-  // Art Zahl (echte Angebote, aggregiert statt einzeln erfasst), aber wer
-  // konkrete Angebote einträgt, verfolgt damit bewusst etwas Bestimmtes und
-  // soll nicht stillschweigend vom Marktschnitt überschrieben werden.
-  const fromCarscope = !fromLedger && derivable("car") ? carscopeMarketPrice() : null;
-  if (fromLedger) {
-    state.car = Math.round(fromLedger.value);
-    prov.car = "proof";
-  } else if (state.importOn && derivable("car")) {
+  // carscope ist die Standardquelle für den Kaufpreis: läuft die Anfrage,
+  // gilt ihr Marktpreis. Eigene Angebote (Ledger) bleiben nur noch die
+  // Rückfallebene für den Fall, dass carscope nicht konfiguriert oder nicht
+  // erreichbar ist — nicht mehr umgekehrt.
+  const fromCarscope = derivable("car") ? carscopeMarketPrice() : null;
+  const fromLedger = !fromCarscope && derivable("car") ? priceFromLedger() : null;
+  if (state.importOn && derivable("car")) {
+    // Import ist eine eigene, explizit gewählte Rechnung für genau dieses
+    // Fahrzeug — die geht sowohl carscope als auch dem Ledger vor.
     state.car = Math.round(importCost(state).total);
     prov.car = "calc";
   } else if (fromCarscope) {
@@ -95,6 +94,9 @@ function syncDerivedFields() {
     state.car = Math.round(fromCarscope.value);
     prov.car = "proof";
     log("carscope", "übernommen in state.car", fromCarscope, { car: state.car });
+  } else if (fromLedger) {
+    state.car = Math.round(fromLedger.value);
+    prov.car = "proof";
   } else if (prov.car === "proof" || prov.car === "calc") {
     prov.car = "guess";
   }

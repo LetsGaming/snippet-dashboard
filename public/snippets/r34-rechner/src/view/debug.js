@@ -17,9 +17,11 @@ function renderDebugPanel() {
   if (!box) return;
   box.innerHTML = CATEGORIES.map(
     (c) =>
-      `<label class="dbgrow">` +
+      `<label class="dbgrow${c.heavy ? " dbgheavy" : ""}">` +
       `<input type="checkbox" class="dbgcat" data-cat="${c.id}" ${isEnabled(c.id) ? "checked" : ""}>` +
-      `<span class="dbgbody"><span class="dbgname">${esc(c.label)}</span>` +
+      `<span class="dbgbody"><span class="dbgname">${esc(c.label)}${
+        c.heavy ? ' <span class="warn">⚠ nicht in „alle an" — kann den Browser stark verlangsamen</span>' : ""
+      }</span>` +
       `<span class="dbgnote">${esc(c.note)}</span></span>` +
       `</label>`,
   ).join("");

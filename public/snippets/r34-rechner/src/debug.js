@@ -16,13 +16,13 @@ import { store } from "./store.js";
 
 const DEBUG_KEY = "r34planer:debug";
 
-/** @typedef {{id:string, label:string, note:string}} DebugCategory */
+/** @typedef {{id:string, label:string, note:string, heavy?:boolean}} DebugCategory */
 
 /** @type {DebugCategory[]} */
 const CATEGORIES = [
   { id: "pricing", label: "Preisermittlung", note: "priceFromLedger, apprFromLedger, bodyPrice, importCost — einmal je Neuzeichnung" },
-  { id: "costs", label: "Monatskosten (viele Zeilen)", note: "r34InsAt/r34TaxAt/r34RunAt/dailyRunAt, premiumFromLedger, r34PremiumBase/dailyPremiumBase — einmal je simulierten Monat" },
-  { id: "simulate", label: "Simulationsläufe (viele Zeilen)", note: "ein Eintrag je simulate()-Aufruf, bis zu ~400 bei einer Vorschau" },
+  { id: "costs", label: "Monatskosten (viele Zeilen)", note: "r34InsAt/r34TaxAt/r34RunAt/dailyRunAt, premiumFromLedger, r34PremiumBase/dailyPremiumBase — einmal je simulierten Monat", heavy: true },
+  { id: "simulate", label: "Simulationsläufe (viele Zeilen)", note: "ein Eintrag je simulate()-Aufruf, bis zu ~400 bei einer Vorschau", heavy: true },
   { id: "spread", label: "Korridor", note: "sensitivity() je Regler" },
   { id: "forecast", label: "Vorschau", note: "forecast()/narrowingBy() Zusammenfassung" },
   { id: "sources", label: "Live-Quellen", note: "EZB/Frankfurter-Abrufe" },
@@ -68,8 +68,18 @@ function setEnabled(cat, on) {
   void persist();
 }
 
+/** „Alles an" schaltet mit Absicht nur die günstigen Kategorien ein: `costs`
+ *  und `simulate` erzeugen bei einer Vorschau bis zu einige hunderttausend
+ *  Konsolen-Einträge zusammen (bis zu 400 Simulationsläufe × bis zu 180
+ *  Monate × mehrere Kostenaufrufe je Monat) und legen damit die Seite lahm.
+ *  Wer sie wirklich braucht, schaltet sie einzeln ein — bewusst, nicht als
+ *  Nebenwirkung von „alles an". Zum Ausschalten gilt das nicht: „alles aus"
+ *  räumt wirklich alles weg. */
 function setAll(on) {
-  for (const c of CATEGORIES) setEnabled(c.id, on);
+  for (const c of CATEGORIES) {
+    if (on && c.heavy) continue;
+    setEnabled(c.id, on);
+  }
 }
 
 /**
