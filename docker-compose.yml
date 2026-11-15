@@ -11,6 +11,14 @@ services:
       # host:container. Change 8888 if the port is taken.
       - "8888:80"
     restart: unless-stopped
+    cap_drop: [ALL]
+    cap_add: [CHOWN, SETUID, SETGID, NET_BIND_SERVICE]
+    security_opt: ["no-new-privileges:true"]
+    read_only: true
+    tmpfs: ["/tmp", "/var/cache/nginx", "/var/run"]
+    mem_limit: 64m
+    pids_limit: 64
+    cpus: 0.25
 
     # Serving extra snippets from outside the image is possible but needs a
     # manifest that already lists them. Generate it on the host first
