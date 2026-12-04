@@ -564,6 +564,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - vite 5 → 8, `@vitejs/plugin-vue` 5 → 6, vue-tsc 2 → 3, TypeScript 5.6 → 5.9. Damit
   sind die sechs offenen Advisories erledigt; sie betrafen alle den Dev-Server, den das
   File-API-Plugin erweitert. Node im CI auf 22, wie im Dockerfile.
+- Abhängigkeiten aktualisiert (unter anderem vite 8.4 und vue 3.5.47). `npm audit`
+  meldet keine bekannten Lücken mehr.
 
 ### Notes
 
