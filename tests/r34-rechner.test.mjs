@@ -9,6 +9,7 @@
    ============================================================ */
 import test from "node:test";
 import assert from "node:assert/strict";
+import "./fixed-clock.mjs";
 
 const SRC = "../public/snippets/r34-rechner/src";
 const { state, prov } = await import(`${SRC}/state.js`);

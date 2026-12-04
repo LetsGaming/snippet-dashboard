@@ -10,6 +10,7 @@
    ============================================================ */
 import test from "node:test";
 import assert from "node:assert/strict";
+import "./fixed-clock.mjs";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, resolve } from "node:path";
