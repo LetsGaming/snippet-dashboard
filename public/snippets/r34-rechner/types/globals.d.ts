@@ -6,6 +6,8 @@ interface Window {
   r34diagnose?: () => unknown;
   /** Layout-Prüfung von Hand auslösen. */
   r34audit?: () => unknown;
+  /** Konsolen-Schalter für das Protokoll (siehe debug.js). */
+  r34debug?: (catOrAll?: string | boolean, on?: boolean) => void;
   /** Zugriff für den Oberflächentest (siehe testhooks.js). */
   __testHooks?: Record<string, unknown>;
   /** Schlüssel-Wert-Speicher der Snippet-Umgebung; fehlt im Browser. */
